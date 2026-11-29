@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d6e6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="משמרות סורוקה">
+<title>משמרות סורוקה</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#f4f7f7; --card:#fff; --text:#1d2b2b; --muted:#667777; --line:#dfe7e7;
+  --brand:#0d6e6e; --in:#1a8f4a; --in-d:#137339; --out:#c0392b; --out-d:#9b2c20; --warn:#b26a00;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;font-size:17px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--brand);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
+  display:flex;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:20px;font-weight:700}
+header h1 .who{display:block;font-size:14px;font-weight:500;opacity:.9}
+#clock{font-variant-numeric:tabular-nums;font-size:18px;opacity:.95}
+main{max-width:560px;margin:0 auto;padding:14px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+#status{text-align:center;font-size:18px;line-height:1.5}
+#status b{font-size:22px}
+#status.on{color:var(--in-d)} #status.off{color:var(--muted)}
+.bigbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.big{border:0;border-radius:20px;color:#fff;font-size:28px;font-weight:800;padding:34px 8px;cursor:pointer;
+  box-shadow:0 3px 8px rgba(0,0,0,.15);touch-action:manipulation}
+.big small{display:block;font-size:14px;font-weight:500;opacity:.9;margin-top:4px}
+.big:active{transform:scale(.97)}
+#btnIn{background:var(--in)} #btnOut{background:var(--out)}
+.big.dim{opacity:.55}
+h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:12px;padding:10px 14px;
+  font-size:16px;cursor:pointer;touch-action:manipulation}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{background:#fff;border-color:var(--out);color:var(--out)}
+.btn.full{width:100%}
+.list{list-style:none;margin:0;padding:0}
+.item{display:flex;gap:10px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border-bottom:0}
+.tag{flex:0 0 auto;font-size:14px;font-weight:700;border-radius:999px;padding:4px 10px;color:#fff}
+.tag.in{background:var(--in)} .tag.out{background:var(--out)}
+.item .main{flex:1;min-width:0}
+.item .t{font-variant-numeric:tabular-nums;font-weight:600}
+.item .n{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .edit{color:var(--muted);font-size:20px}
+.item .n.single{color:var(--warn)}
+.daysep{font-size:14px;color:var(--muted);font-weight:700;padding:12px 4px 2px}
+.empty{color:var(--muted);text-align:center;padding:16px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;
+  padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:15px;color:var(--muted);cursor:pointer}
+nav button .ic{display:block;font-size:22px}
+nav button.active{color:var(--brand);font-weight:700}
+.view{display:none} .view.active{display:block}
+label{display:block;font-size:15px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:10px;
+  background:#fff;color:var(--text);font-family:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border:1px solid var(--brand);color:var(--brand);background:#fff;border-radius:999px;padding:8px 12px;
+  font-size:15px;cursor:pointer}
+.chip.sel{background:var(--brand);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td .nt{display:block;color:var(--muted);font-size:13px}
+.miss{color:var(--warn);font-weight:700}
+.sum{margin-top:10px;font-weight:700}
+pre#monthText{white-space:pre-wrap;direction:rtl;text-align:right;background:#f8fbfb;border:1px solid var(--line);
+  border-radius:10px;padding:10px;font-size:14px;max-height:260px;overflow:auto;font-family:inherit}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.overlay.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 6px;font-size:19px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.typesel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.typesel button{padding:12px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.typesel button.sel.in{border-color:var(--in);background:#e8f6ee;color:var(--in-d)}
+.typesel button.sel.out{border-color:var(--out);background:#fbeceb;color:var(--out-d)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:#1d2b2b;color:#fff;
+  padding:12px 16px;border-radius:12px;font-size:16px;display:none;z-index:20;max-width:92vw;align-items:center;gap:12px}
+#toast.show{display:flex}
+#toast button{background:none;border:1px solid #fff;color:#fff;border-radius:8px;padding:6px 10px;font-size:15px}
+.hint{color:var(--muted);font-size:14px;line-height:1.5}
+.warnbox{background:#fff6e5;border:1px solid #f0d199;border-radius:12px;padding:10px;font-size:14px;line-height:1.5;color:#6b4a00}
+</style>
+</head>
+<body>
+<header>
+  <h1>⏱ משמרות סורוקה<span class="who">בוריס</span></h1>
+  <div id="clock">--:--</div>
+</header>
+
+<main>
+  <!-- ראשי -->
+  <section id="view-home" class="view active">
+    <div class="card">
+      <div id="status" class="off">אין משמרת פתוחה</div>
+      <div class="bigbtns">
+        <button id="btnIn" class="big">כניסה<small>לחיצה אחת</small></button>
+        <button id="btnOut" class="big">יציאה<small>לחיצה אחת</small></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px">
+        <h2 style="margin:0">רשומות אחרונות</h2>
+        <button class="btn" id="btnAdd">＋ הוספה ידנית</button>
+      </div>
+      <p class="hint" style="margin:4px 0 0">לחיצה על רשומה פותחת עריכה, הערה או מחיקה.</p>
+      <ul id="list" class="list"></ul>
+      <button class="btn full" id="btnMore" style="margin-top:10px;display:none">הצג עוד</button>
+    </div>
+  </section>
+
+  <!-- חודש -->
+  <section id="view-month" class="view">
+    <div class="card">
+      <h2>סיכום חודשי – <span id="monthTitle"></span></h2>
+      <label for="monthPick">בחר חודש</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <button class="btn" id="mPrev" aria-label="חודש קודם">›</button>
+        <input type="month" id="monthPick">
+        <button class="btn" id="mNext" aria-label="חודש הבא">‹</button>
+      </div>
+      <div id="monthTable" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>ייצוא ליומן הנוכחות</h2>
+      <div class="row">
+        <button class="btn primary" id="btnCopy">📋 העתק</button>
+        <button class="btn" id="btnTxt">⬇️ הורד קובץ טקסט</button>
+        <button class="btn" id="btnShare" style="display:none">📤 שתף</button>
+      </div>
+      <pre id="monthText" style="margin-top:12px"></pre>
+    </div>
+  </section>
+
+  <!-- גיבוי -->
+  <section id="view-backup" class="view">
+    <div class="card">
+      <h2>גיבוי ושחזור</h2>
+      <div class="warnbox">⚠️ הרשומות נשמרות רק במכשיר הזה. מחיקת נתוני הדפדפן, או מחיקת האפליקציה, ימחקו אותן. מומלץ לגבות פעם בשבוע, ולשמור את הקובץ במקום בטוח (למשל לשלוח לעצמך במייל).</div>
+      <p class="hint" id="countInfo"></p>
+      <button class="btn primary full" id="btnBackup">💾 שמור קובץ גיבוי</button>
+      <div style="height:10px"></div>
+      <button class="btn full" id="btnRestore">📂 שחזר מקובץ גיבוי</button>
+      <input type="file" id="fileRestore" accept=".json,application/json" style="display:none">
+      <p class="hint">בשחזור, רשומות מהקובץ מתווספות לרשומות הקיימות. רשומות זהות לא יוכפלו.</p>
+    </div>
+    <div class="card">
+      <h2>מצב האפליקציה</h2>
+      <p class="hint" id="appInfo"></p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-view="home" class="active"><span class="ic">🏠</span>ראשי</button>
+  <button data-view="month"><span class="ic">📅</span>חודש</button>
+  <button data-view="backup"><span class="ic">💾</span>גיבוי</button>
+</nav>
+
+<!-- חלון עריכה / הוספה -->
+<div class="overlay" id="editOv">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h3 id="editTitle">עריכת רשומה</h3>
+    <div class="typesel">
+      <button type="button" data-type="in" class="in">כניסה</button>
+      <button type="button" data-type="out" class="out">יציאה</button>
+    </div>
+    <div class="grid2">
+      <div><label for="eDate">תאריך</label><input type="date" id="eDate"></div>
+      <div><label for="eTime">שעה</label><input type="time" id="eTime"></div>
+    </div>
+    <label for="eNote">הערה</label>
+    <div class="chips" id="eChips"></div>
+    <input type="text" id="eNote" placeholder="הערה חופשית (לא חובה)">
+    <div class="row" style="margin-top:16px">
+      <button class="btn primary" id="eSave" style="flex:1">שמור</button>
+      <button class="btn" id="eCancel">ביטול</button>
+      <button class="btn danger" id="eDelete">🗑 מחק</button>
+    </div>
+  </div>
+</div>
+
+<!-- חלון הערה מהירה אחרי לחיצה -->
+<div class="overlay" id="noteOv">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h3 id="noteTitle">נרשם</h3>
+    <p class="hint" style="margin:0 0 4px">רוצה להוסיף הערה? (לא חובה)</p>
+    <div class="chips" id="nChips"></div>
+    <input type="text" id="nNote" placeholder="הערה חופשית">
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="nSave" style="flex:1">שמור הערה</button>
+      <button class="btn" id="nSkip">בלי הערה</button>
+      <button class="btn danger" id="nUndo">↩ בטל רישום</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"><span id="toastMsg"></span></div>
+
+<script>
+(function(){
+'use strict';
+var KEY = 'shiftClock.entries.v1'; // אותו מפתח אחסון, כדי לא לאבד רשומות קיימות
+var PRESETS = ['עובד באוניברסיטה','שכחתי להדפיס כרטיס','עבודה מהבית','השתלמות','משמרת נוספת'];
+var DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+var MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+var LABEL = {in:'כניסה', out:'יציאה'};
+
+/* ---------- אחסון ---------- */
+var memStore = null; // גיבוי בזיכרון אם האחסון חסום
+function load(){
+  try{ var s = localStorage.getItem(KEY); var a = s ? JSON.parse(s) : []; return Array.isArray(a) ? a.filter(valid) : []; }
+  catch(e){ return memStore || []; }
+}
+function save(arr){
+  arr.sort(function(a,b){return a.ts-b.ts;});
+  try{ localStorage.setItem(KEY, JSON.stringify(arr)); }
+  catch(e){ memStore = arr; toast('⚠️ לא ניתן לשמור במכשיר. כדאי לגבות עכשיו.'); }
+  entries = arr;
+}
+function valid(e){ return e && (e.type==='in'||e.type==='out') && typeof e.ts==='number' && isFinite(e.ts); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+var entries = load();
+
+/* ---------- עזרי זמן ---------- */
+function p2(n){ return (n<10?'0':'')+n; }
+function hm(d){ return p2(d.getHours())+':'+p2(d.getMinutes()); }
+function dmy(d){ return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear(); }
+function isoDate(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+function ym(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1); }
+function dayKey(ts){ return isoDate(new Date(ts)); }
+function dur(ms){ var m = Math.round(ms/60000); return Math.floor(m/60)+':'+p2(m%60); }
+function dayLabel(ts){
+  var d = new Date(ts), t = new Date(); var y = new Date(); y.setDate(t.getDate()-1);
+  var k = isoDate(d);
+  var pre = k===isoDate(t) ? 'היום, ' : (k===isoDate(y) ? 'אתמול, ' : '');
+  return pre + 'יום ' + DAYS[d.getDay()] + ' ' + dmy(d);
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+/* ---------- זיווג כניסה-יציאה ---------- */
+// כניסה ויציאה עצמאיות: כניסה מזווגת ליציאה הבאה רק אם אין כניסה אחרת ביניהן ועברו פחות מ־24 שעות.
+// כל רשומה אחרת היא רשומה בודדת ("כניסה בלבד" / "יציאה בלבד") ולא נספרות לה שעות.
+var MAX_SHIFT = 24*3600*1000;
+function pairs(arr){
+  var s = arr.slice().sort(function(a,b){return a.ts-b.ts;});
+  var out = [], open = null;
+  s.forEach(function(e){
+    if(e.type==='in'){ if(open) out.push({inE:open,outE:null}); open = e; }
+    else {
+      if(open && e.ts-open.ts <= MAX_SHIFT){ out.push({inE:open,outE:e}); }
+      else { if(open) out.push({inE:open,outE:null}); out.push({inE:null,outE:e}); }
+      open=null;
+    }
+  });
+  if(open) out.push({inE:open,outE:null});
+  return out;
+}
+function lastEntry(){ return entries.length ? entries[entries.length-1] : null; }
+// משמרת פעילה: רק כניסה שנרשמה בכפתור הראשי (live), היא הרשומה האחרונה, ופחות מ־24 שעות.
+// כניסה ידנית לעולם לא נחשבת משמרת פעילה.
+function activeShift(){
+  var last = lastEntry();
+  return (last && last.type==='in' && last.live===true && Date.now()-last.ts < MAX_SHIFT && Date.now()>=last.ts) ? last : null;
+}
+function singleIds(){
+  var m = {}; pairs(entries).forEach(function(p){ if(!(p.inE&&p.outE)){ var e=p.inE||p.outE; m[e.id]=1; } }); return m;
+}
+
+/* ---------- תצוגה ראשית ---------- */
+var shown = 30;
+function renderStatus(){
+  var st = document.getElementById('status'), last = lastEntry(), act = activeShift();
+  var bi = document.getElementById('btnIn'), bo = document.getElementById('btnOut');
+  bo.classList.remove('dim'); bi.classList.remove('dim');
+  if(act){
+    var d = new Date(act.ts);
+    st.className='on';
+    st.innerHTML = 'במשמרת מאז <b>'+hm(d)+'</b>'+(isoDate(d)!==isoDate(new Date())?' ('+dmy(d)+')':'')+
+      '<br><span style="font-size:15px">משך עד עכשיו: '+dur(Date.now()-act.ts)+'</span>';
+    bi.classList.add('dim');
+  } else {
+    st.className='off';
+    st.innerHTML = last ? 'אין משמרת פתוחה<br><span style="font-size:15px">רשומה אחרונה: '+LABEL[last.type]+' '+hm(new Date(last.ts))+', '+dmy(new Date(last.ts))+'</span>' : 'אין משמרת פתוחה';
+  }
+}
+function renderList(){
+  var ul = document.getElementById('list'); ul.innerHTML='';
+  if(!entries.length){ ul.innerHTML='<li class="empty">עדיין אין רשומות. לחץ על "כניסה" כשאתה מתחיל משמרת.</li>'; document.getElementById('btnMore').style.display='none'; return; }
+  var rev = entries.slice().reverse().slice(0,shown), lastDay='', singles = singleIds(), act = activeShift();
+  rev.forEach(function(e){
+    var k = dayKey(e.ts);
+    if(k!==lastDay){ lastDay=k; var h=document.createElement('li'); h.className='daysep'; h.textContent=dayLabel(e.ts); ul.appendChild(h); }
+    var li=document.createElement('li'); li.className='item'; li.setAttribute('data-id',e.id);
+    li.innerHTML='<span class="tag '+e.type+'">'+LABEL[e.type]+'</span><div class="main"><div class="t">'+hm(new Date(e.ts))+'</div>'+
+      (e.note?'<div class="n">'+esc(e.note)+'</div>':'')+
+      (singles[e.id] && !(act && act.id===e.id) ? '<div class="n single">'+(e.type==='in'?'כניסה בלבד':'יציאה בלבד')+' · לא נספרות שעות</div>' : '')+
+      '</div><span class="edit">✎</span>';
+    li.addEventListener('click',function(){ openEdit(e.id); });
+    ul.appendChild(li);
+  });
+  document.getElementById('btnMore').style.display = entries.length>shown ? 'block':'none';
+}
+function renderAll(){ renderStatus(); renderList(); renderMonth(); renderInfo(); }
+
+/* ---------- לחיצה אחת ---------- */
+var pendingId = null;
+function clock(type){
+  var e = {id:uid(), type:type, ts:Date.now(), note:'', live:true};
+  var arr = entries.slice(); arr.push(e); save(arr); renderAll();
+  if(navigator.vibrate) try{ navigator.vibrate(40); }catch(_){}
+  pendingId = e.id;
+  document.getElementById('noteTitle').textContent = '✓ נרשמה '+LABEL[type]+' ב־'+hm(new Date(e.ts));
+  document.getElementById('nNote').value='';
+  buildChips('nChips','nNote');
+  show('noteOv');
+}
+document.getElementById('btnIn').addEventListener('click',function(){ clock('in'); });
+document.getElementById('btnOut').addEventListener('click',function(){ clock('out'); });
+document.getElementById('nSave').addEventListener('click',function(){
+  var v = document.getElementById('nNote').value.trim();
+  if(pendingId && v){ setNote(pendingId,v); toast('ההערה נשמרה'); }
+  pendingId=null; hide('noteOv');
+});
+document.getElementById('nSkip').addEventListener('click',function(){ pendingId=null; hide('noteOv'); });
+document.getElementById('nUndo').addEventListener('click',function(){
+  if(pendingId){ save(entries.filter(function(x){return x.id!==pendingId;})); renderAll(); toast('הרישום בוטל'); }
+  pendingId=null; hide('noteOv');
+});
+function setNote(id,v){ save(entries.map(function(x){ if(x.id!==id) return x; var y={id:x.id,type:x.type,ts:x.ts,note:v}; if(x.live) y.live=true; return y; })); renderAll(); }
+
+/* ---------- הערות מהירות ---------- */
+function buildChips(boxId,inputId){
+  var box=document.getElementById(boxId), inp=document.getElementById(inputId); box.innerHTML='';
+  PRESETS.forEach(function(p){
+    var b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=p;
+    if(inp.value.indexOf(p)>=0) b.classList.add('sel');
+    b.addEventListener('click',function(){
+      var parts = inp.value.split(/\s*,\s*/).filter(Boolean), i = parts.indexOf(p);
+      if(i>=0){ parts.splice(i,1); b.classList.remove('sel'); } else { parts.push(p); b.classList.add('sel'); }
+      inp.value = parts.join(', ');
+    });
+    box.appendChild(b);
+  });
+}
+
+/* ---------- עריכה / הוספה ---------- */
+var editId=null, editType='in';
+function setType(t){ editType=t; document.querySelectorAll('.typesel button').forEach(function(b){ b.classList.toggle('sel', b.getAttribute('data-type')===t); }); }
+document.querySelectorAll('.typesel button').forEach(function(b){ b.addEventListener('click',function(){ setType(b.getAttribute('data-type')); }); });
+function openEdit(id, preset){
+  var e = id ? entries.filter(function(x){return x.id===id;})[0] : null;
+  editId = e ? e.id : null;
+  var d = e ? new Date(e.ts) : (preset ? new Date(preset.ts) : new Date());
+  setType(e ? e.type : (preset ? preset.type : (activeShift() ? 'out' : 'in')));
+  document.getElementById('editTitle').textContent = e ? 'עריכת רשומה' : 'הוספת רשומה ידנית';
+  document.getElementById('eDate').value = isoDate(d);
+  document.getElementById('eTime').value = hm(d);
+  document.getElementById('eNote').value = e ? (e.note||'') : '';
+  document.getElementById('eDelete').style.display = e ? '' : 'none';
+  buildChips('eChips','eNote');
+  show('editOv');
+}
+document.getElementById('btnAdd').addEventListener('click',function(){ openEdit(null); });
+function completeSingle(id){
+  var e = entries.filter(function(x){return x.id===id;})[0]; if(!e) return;
+  openEdit(null, {type: e.type==='in' ? 'out' : 'in', ts: e.ts});
+  document.getElementById('editTitle').textContent = e.type==='in' ? 'השלמת יציאה' : 'השלמת כניסה';
+}
+document.getElementById('eCancel').addEventListener('click',function(){ hide('editOv'); });
+document.getElementById('eSave').addEventListener('click',function(){
+  var ds=document.getElementById('eDate').value, ts=document.getElementById('eTime').value;
+  if(!ds||!ts){ alert('יש לבחור תאריך ושעה'); return; }
+  var a=ds.split('-').map(Number), t=ts.split(':').map(Number);
+  var when = new Date(a[0],a[1]-1,a[2],t[0],t[1],0,0).getTime();
+  if(!isFinite(when)){ alert('תאריך או שעה לא תקינים'); return; }
+  var note=document.getElementById('eNote').value.trim();
+  var arr;
+  if(editId){ arr = entries.map(function(x){ if(x.id!==editId) return x; var y={id:x.id,type:editType,ts:when,note:note}; if(x.live && x.ts===when && x.type===editType) y.live=true; return y; }); }
+  else { arr = entries.slice(); arr.push({id:uid(),type:editType,ts:when,note:note}); }
+  save(arr); hide('editOv'); renderAll(); toast(editId?'הרשומה עודכנה':'הרשומה נוספה');
+});
+document.getElementById('eDelete').addEventListener('click',function(){
+  var e = entries.filter(function(x){return x.id===editId;})[0]; if(!e) return;
+  if(!confirm('למחוק את ה'+LABEL[e.type]+' מ־'+hm(new Date(e.ts))+', '+dmy(new Date(e.ts))+'?\nאי אפשר לבטל.')) return;
+  save(entries.filter(function(x){return x.id!==editId;})); hide('editOv'); renderAll(); toast('הרשומה נמחקה');
+});
+document.getElementById('btnMore').addEventListener('click',function(){ shown+=50; renderList(); });
+
+/* ---------- חודש ---------- */
+var mp = document.getElementById('monthPick');
+mp.value = ym(new Date());
+mp.addEventListener('change',renderMonth);
+function shiftMonth(n){ var p=(mp.value||ym(new Date())).split('-').map(Number); var d=new Date(p[0],p[1]-1+n,1); mp.value=ym(d); renderMonth(); }
+document.getElementById('mPrev').addEventListener('click',function(){ shiftMonth(-1); });
+document.getElementById('mNext').addEventListener('click',function(){ shiftMonth(1); });
+function monthRows(){
+  var m = mp.value || ym(new Date());
+  return pairs(entries).filter(function(p){ var e=p.inE||p.outE; return ym(new Date(e.ts))===m; });
+}
+function monthName(){ var p=(mp.value||ym(new Date())).split('-').map(Number); return MONTHS[p[1]-1]+' '+p[0]; }
+function rowData(p){
+  var base = new Date((p.inE||p.outE).ts);
+  var notes = [p.inE&&p.inE.note, p.outE&&p.outE.note].filter(Boolean);
+  var uniq = notes.filter(function(n,i){ return notes.indexOf(n)===i; });
+  var outTxt = p.outE ? hm(new Date(p.outE.ts)) : '—';
+  if(p.outE && p.inE && dayKey(p.outE.ts)!==dayKey(p.inE.ts)) outTxt += ' ('+dmy(new Date(p.outE.ts)).slice(0,5)+')';
+  return {
+    date: dmy(base), day: DAYS[base.getDay()],
+    inT: p.inE ? hm(new Date(p.inE.ts)) : '—',
+    outT: outTxt,
+    dur: (p.inE&&p.outE) ? dur(p.outE.ts-p.inE.ts) : '',
+    ms: (p.inE&&p.outE) ? (p.outE.ts-p.inE.ts) : 0,
+    note: uniq.join(' | '),
+    missIn: !p.inE, missOut: !p.outE,
+    complete: !!(p.inE&&p.outE), single: (p.inE&&p.outE) ? '' : (p.inE ? 'כניסה בלבד' : 'יציאה בלבד'),
+    id: (p.inE||p.outE).id,
+    active: !!(p.inE && !p.outE && activeShift() && activeShift().id===p.inE.id)
+  };
+}
+function renderMonth(){
+  document.getElementById('monthTitle').textContent=monthName();
+  var rows = monthRows().map(rowData), box=document.getElementById('monthTable');
+  if(!rows.length){ box.innerHTML='<div class="empty">אין רשומות בחודש '+esc(monthName())+'.</div>'; document.getElementById('monthText').textContent=monthText(); return; }
+  var full = rows.filter(function(r){return r.complete;}), singles = rows.filter(function(r){return !r.complete;});
+  var total=0, h='';
+  if(full.length){
+    h+='<table><thead><tr><th>תאריך</th><th>כניסה</th><th>יציאה</th><th>משך</th></tr></thead><tbody>';
+    full.forEach(function(r){
+      total+=r.ms;
+      h+='<tr><td class="num">'+r.date.slice(0,5)+'<span class="nt">'+r.day+'</span></td>'+
+         '<td class="num">'+esc(r.inT)+'</td><td class="num">'+esc(r.outT)+'</td><td class="num">'+r.dur+'</td></tr>';
+      if(r.note) h+='<tr><td colspan="4" style="padding-top:0;color:var(--muted);font-size:13px">📝 '+esc(r.note)+'</td></tr>';
+    });
+    h+='</tbody></table>';
+  }
+  h+='<div class="sum">'+full.length+' משמרות מלאות, סך הכול '+dur(total)+' שעות</div>';
+  if(singles.length){
+    h+='<h2 style="margin-top:18px">רשומות בודדות ('+singles.length+')</h2><p class="hint" style="margin:0 0 6px">כניסה בלי יציאה או יציאה בלי כניסה. לא נספרות שעות. לחיצה על שורה מאפשרת להשלים את הצד החסר.</p>';
+    h+='<table><thead><tr><th>תאריך</th><th>סוג</th><th>שעה</th><th></th></tr></thead><tbody>';
+    singles.forEach(function(r){
+      h+='<tr class="singleRow" data-id="'+esc(r.id)+'" style="cursor:pointer"><td class="num">'+r.date.slice(0,5)+'<span class="nt">'+r.day+'</span></td>'+
+         '<td class="miss">'+r.single+(r.active?'<span class="nt">משמרת פעילה</span>':'')+'</td><td class="num">'+esc(r.missIn?r.outT:r.inT)+'</td>'+
+         '<td style="color:var(--brand);white-space:nowrap">＋ השלם</td></tr>';
+      if(r.note) h+='<tr><td colspan="4" style="padding-top:0;color:var(--muted);font-size:13px">📝 '+esc(r.note)+'</td></tr>';
+    });
+    h+='</tbody></table>';
+  }
+  box.innerHTML=h;
+  box.querySelectorAll('.singleRow').forEach(function(tr){ tr.addEventListener('click',function(){ completeSingle(tr.getAttribute('data-id')); }); });
+  document.getElementById('monthText').textContent=monthText();
+}
+function monthText(){
+  var rows = monthRows().map(rowData), total=0;
+  var L = ['דוח משמרות ידני - '+monthName(), ''];
+  if(!rows.length){ L.push('אין רשומות בחודש הזה.'); return L.join('\n'); }
+  var full = rows.filter(function(r){return r.complete;}), singles = rows.filter(function(r){return !r.complete;});
+  if(full.length) L.push('משמרות מלאות:');
+  full.forEach(function(r){
+    total+=r.ms;
+    var line = r.date+' (יום '+r.day+') | כניסה: '+r.inT+' | יציאה: '+r.outT+' | משך: '+r.dur;
+    if(r.note) line += ' | הערה: '+r.note;
+    L.push(line);
+  });
+  if(singles.length){
+    if(full.length) L.push('');
+    L.push('רשומות בודדות (לא נספרות שעות):');
+    singles.forEach(function(r){
+      var line = r.date+' (יום '+r.day+') | '+r.single+': '+(r.missIn?r.outT:r.inT);
+      if(r.note) line += ' | הערה: '+r.note;
+      L.push(line);
+    });
+  }
+  L.push(''); L.push('סך הכול: '+full.length+' משמרות מלאות, '+dur(total)+' שעות'+(singles.length?' | רשומות בודדות: '+singles.length:''));
+  return L.join('\n');
+}
+function copyText(t){
+  function fallback(){
+    var ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.top='-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,t.length);
+    var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); toast(ok?'הועתק ✓':'לא הצלחתי להעתיק. אפשר לסמן את הטקסט ולהעתיק ידנית.');
+  }
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(t).then(function(){ toast('הועתק ✓'); },fallback); }
+  else fallback();
+}
+function download(name, text, mime){
+  var blob = new Blob([text],{type:mime});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+}
+document.getElementById('btnCopy').addEventListener('click',function(){ copyText(monthText()); });
+document.getElementById('btnTxt').addEventListener('click',function(){
+  download('משמרות-'+(mp.value||ym(new Date()))+'.txt','\ufeff'+monthText().replace(/\n/g,'\r\n'),'text/plain;charset=utf-8'); toast('הקובץ ירד');
+});
+var shareBtn=document.getElementById('btnShare');
+if(navigator.share){ shareBtn.style.display=''; shareBtn.addEventListener('click',function(){
+  navigator.share({title:'דוח משמרות '+monthName(), text:monthText()}).catch(function(){});
+}); }
+
+/* ---------- גיבוי ---------- */
+document.getElementById('btnBackup').addEventListener('click',function(){
+  var data = {app:'shift-clock', version:1, exported:new Date().toISOString(), entries:entries};
+  download('גיבוי-משמרות-'+isoDate(new Date())+'.json', JSON.stringify(data,null,1), 'application/json');
+  try{ localStorage.setItem(KEY+'.lastBackup', String(Date.now())); }catch(e){}
+  renderInfo(); toast('קובץ הגיבוי נשמר');
+});
+document.getElementById('btnRestore').addEventListener('click',function(){ document.getElementById('fileRestore').click(); });
+document.getElementById('fileRestore').addEventListener('change',function(ev){
+  var f = ev.target.files[0]; if(!f) return;
+  var r = new FileReader();
+  r.onload = function(){
+    try{
+      var d = JSON.parse(r.result); var list = Array.isArray(d) ? d : d.entries;
+      if(!Array.isArray(list)) throw 0;
+      list = list.filter(valid);
+      var have = {}; entries.forEach(function(e){ have[e.id]=1; have[e.type+'@'+e.ts]=1; });
+      var add = list.filter(function(e){ return !have[e.id] && !have[e.type+'@'+e.ts]; })
+                    .map(function(e){ var y={id:e.id||uid(), type:e.type, ts:e.ts, note:String(e.note||'')}; if(e.live===true) y.live=true; return y; });
+      if(!confirm('בקובץ '+list.length+' רשומות, מתוכן '+add.length+' חדשות.\nלהוסיף אותן?')) return;
+      save(entries.concat(add)); renderAll(); toast('שוחזרו '+add.length+' רשומות');
+    }catch(e){ alert('הקובץ לא תקין. יש לבחור קובץ גיבוי של האפליקציה.'); }
+    ev.target.value='';
+  };
+  r.readAsText(f);
+});
+function renderInfo(){
+  var lb=null; try{ lb=localStorage.getItem(KEY+'.lastBackup'); }catch(e){}
+  document.getElementById('countInfo').textContent = 'שמורות כרגע '+entries.length+' רשומות. '+(lb?'גיבוי אחרון: '+dmy(new Date(+lb))+'.':'עדיין לא בוצע גיבוי.');
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  document.getElementById('appInfo').innerHTML =
+    (standalone ? '✓ פתוחה כאפליקציה מותקנת.' : 'פתוחה בדפדפן. אפשר להתקין למסך הבית (ראה הוראות).') + '<br>' +
+    (location.protocol==='file:' ? 'פתוחה כקובץ מקומי.' : (swReady ? '✓ מוכנה לעבודה בלי אינטרנט.' : 'מכינה עבודה בלי אינטרנט...'));
+}
+
+/* ---------- כללי ---------- */
+function show(id){ document.getElementById(id).classList.add('show'); }
+function hide(id){ document.getElementById(id).classList.remove('show'); }
+['editOv','noteOv'].forEach(function(id){
+  document.getElementById(id).addEventListener('click',function(e){ if(e.target.id===id){ if(id==='noteOv') pendingId=null; hide(id);} });
+});
+var tt=null;
+function toast(m){ var t=document.getElementById('toast'); document.getElementById('toastMsg').textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(function(){ t.classList.remove('show'); },2600); }
+document.querySelectorAll('nav button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var v=b.getAttribute('data-view');
+    document.querySelectorAll('nav button').forEach(function(x){ x.classList.toggle('active',x===b); });
+    document.querySelectorAll('.view').forEach(function(x){ x.classList.toggle('active',x.id==='view-'+v); });
+    if(v==='month') renderMonth(); if(v==='backup') renderInfo();
+    window.scrollTo(0,0);
+  });
+});
+function tick(){ var d=new Date(); document.getElementById('clock').textContent=hm(d); renderStatus(); }
+setInterval(tick,15000); tick();
+window.addEventListener('storage',function(e){ if(e.key===KEY){ entries=load(); renderAll(); } });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ entries=load(); renderAll(); } });
+
+var swReady=false;
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+  // כשגרסה חדשה נכנסת לפעולה, טוענים מחדש פעם אחת כדי להציג אותה
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(hadController && !reloaded){ reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){
+    // בדיקת עדכון בכל פתיחה ובכל חזרה לאפליקציה
+    try{ reg.update(); }catch(e){}
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden){ try{ reg.update(); }catch(e){} } });
+    return navigator.serviceWorker.ready;
+  }).then(function(){ swReady=true; renderInfo(); }).catch(function(){});
+}
+if(navigator.storage && navigator.storage.persist){ try{ navigator.storage.persist(); }catch(e){} }
+renderAll();
+window.__shiftClock = {pairs:pairs, monthText:monthText};
+})();
+</script>
+</body>
+</html>
