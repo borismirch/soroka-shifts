@@ -54,6 +54,7 @@ h2{font-size:18px;margin:0 0 10px}
 .item .t{font-variant-numeric:tabular-nums;font-weight:600}
 .item .n{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .edit{color:var(--muted);font-size:20px}
+.item .n.single{color:var(--warn)}
 .daysep{font-size:14px;color:var(--muted);font-weight:700;padding:12px 4px 2px}
 .empty{color:var(--muted);text-align:center;padding:16px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;
@@ -253,45 +254,63 @@ function dayLabel(ts){
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
 /* ---------- זיווג כניסה-יציאה ---------- */
+// כניסה ויציאה עצמאיות: כניסה מזווגת ליציאה הבאה רק אם אין כניסה אחרת ביניהן ועברו פחות מ־24 שעות.
+// כל רשומה אחרת היא רשומה בודדת ("כניסה בלבד" / "יציאה בלבד") ולא נספרות לה שעות.
+var MAX_SHIFT = 24*3600*1000;
 function pairs(arr){
   var s = arr.slice().sort(function(a,b){return a.ts-b.ts;});
   var out = [], open = null;
   s.forEach(function(e){
     if(e.type==='in'){ if(open) out.push({inE:open,outE:null}); open = e; }
-    else { if(open){ out.push({inE:open,outE:e}); open=null; } else out.push({inE:null,outE:e}); }
+    else {
+      if(open && e.ts-open.ts <= MAX_SHIFT){ out.push({inE:open,outE:e}); }
+      else { if(open) out.push({inE:open,outE:null}); out.push({inE:null,outE:e}); }
+      open=null;
+    }
   });
-  if(open) out.push({inE:open,outE:null,current:true});
+  if(open) out.push({inE:open,outE:null});
   return out;
 }
 function lastEntry(){ return entries.length ? entries[entries.length-1] : null; }
+// משמרת פעילה: רק כניסה שנרשמה בכפתור הראשי (live), היא הרשומה האחרונה, ופחות מ־24 שעות.
+// כניסה ידנית לעולם לא נחשבת משמרת פעילה.
+function activeShift(){
+  var last = lastEntry();
+  return (last && last.type==='in' && last.live===true && Date.now()-last.ts < MAX_SHIFT && Date.now()>=last.ts) ? last : null;
+}
+function singleIds(){
+  var m = {}; pairs(entries).forEach(function(p){ if(!(p.inE&&p.outE)){ var e=p.inE||p.outE; m[e.id]=1; } }); return m;
+}
 
 /* ---------- תצוגה ראשית ---------- */
 var shown = 30;
 function renderStatus(){
-  var st = document.getElementById('status'), last = lastEntry();
+  var st = document.getElementById('status'), last = lastEntry(), act = activeShift();
   var bi = document.getElementById('btnIn'), bo = document.getElementById('btnOut');
-  if(last && last.type==='in'){
-    var d = new Date(last.ts);
+  bo.classList.remove('dim'); bi.classList.remove('dim');
+  if(act){
+    var d = new Date(act.ts);
     st.className='on';
     st.innerHTML = 'במשמרת מאז <b>'+hm(d)+'</b>'+(isoDate(d)!==isoDate(new Date())?' ('+dmy(d)+')':'')+
-      '<br><span style="font-size:15px">משך עד עכשיו: '+dur(Date.now()-last.ts)+'</span>';
-    bi.classList.add('dim'); bo.classList.remove('dim');
+      '<br><span style="font-size:15px">משך עד עכשיו: '+dur(Date.now()-act.ts)+'</span>';
+    bi.classList.add('dim');
   } else {
     st.className='off';
-    st.innerHTML = last ? 'אין משמרת פתוחה<br><span style="font-size:15px">יציאה אחרונה: '+hm(new Date(last.ts))+', '+dmy(new Date(last.ts))+'</span>' : 'אין משמרת פתוחה';
-    bo.classList.add('dim'); bi.classList.remove('dim');
+    st.innerHTML = last ? 'אין משמרת פתוחה<br><span style="font-size:15px">רשומה אחרונה: '+LABEL[last.type]+' '+hm(new Date(last.ts))+', '+dmy(new Date(last.ts))+'</span>' : 'אין משמרת פתוחה';
   }
 }
 function renderList(){
   var ul = document.getElementById('list'); ul.innerHTML='';
   if(!entries.length){ ul.innerHTML='<li class="empty">עדיין אין רשומות. לחץ על "כניסה" כשאתה מתחיל משמרת.</li>'; document.getElementById('btnMore').style.display='none'; return; }
-  var rev = entries.slice().reverse().slice(0,shown), lastDay='';
+  var rev = entries.slice().reverse().slice(0,shown), lastDay='', singles = singleIds(), act = activeShift();
   rev.forEach(function(e){
     var k = dayKey(e.ts);
     if(k!==lastDay){ lastDay=k; var h=document.createElement('li'); h.className='daysep'; h.textContent=dayLabel(e.ts); ul.appendChild(h); }
     var li=document.createElement('li'); li.className='item'; li.setAttribute('data-id',e.id);
     li.innerHTML='<span class="tag '+e.type+'">'+LABEL[e.type]+'</span><div class="main"><div class="t">'+hm(new Date(e.ts))+'</div>'+
-      (e.note?'<div class="n">'+esc(e.note)+'</div>':'')+'</div><span class="edit">✎</span>';
+      (e.note?'<div class="n">'+esc(e.note)+'</div>':'')+
+      (singles[e.id] && !(act && act.id===e.id) ? '<div class="n single">'+(e.type==='in'?'כניסה בלבד':'יציאה בלבד')+' · לא נספרות שעות</div>' : '')+
+      '</div><span class="edit">✎</span>';
     li.addEventListener('click',function(){ openEdit(e.id); });
     ul.appendChild(li);
   });
@@ -302,14 +321,7 @@ function renderAll(){ renderStatus(); renderList(); renderMonth(); renderInfo();
 /* ---------- לחיצה אחת ---------- */
 var pendingId = null;
 function clock(type){
-  var last = lastEntry();
-  if(type==='in' && last && last.type==='in'){
-    if(!confirm('כבר יש כניסה פתוחה מ־'+hm(new Date(last.ts))+' ('+dmy(new Date(last.ts))+') בלי יציאה.\nלרשום כניסה חדשה בכל זאת?')) return;
-  }
-  if(type==='out' && (!last || last.type==='out')){
-    if(!confirm('אין כניסה פתוחה.\nלרשום יציאה בכל זאת?')) return;
-  }
-  var e = {id:uid(), type:type, ts:Date.now(), note:''};
+  var e = {id:uid(), type:type, ts:Date.now(), note:'', live:true};
   var arr = entries.slice(); arr.push(e); save(arr); renderAll();
   if(navigator.vibrate) try{ navigator.vibrate(40); }catch(_){}
   pendingId = e.id;
@@ -330,7 +342,7 @@ document.getElementById('nUndo').addEventListener('click',function(){
   if(pendingId){ save(entries.filter(function(x){return x.id!==pendingId;})); renderAll(); toast('הרישום בוטל'); }
   pendingId=null; hide('noteOv');
 });
-function setNote(id,v){ save(entries.map(function(x){ return x.id===id ? {id:x.id,type:x.type,ts:x.ts,note:v} : x; })); renderAll(); }
+function setNote(id,v){ save(entries.map(function(x){ if(x.id!==id) return x; var y={id:x.id,type:x.type,ts:x.ts,note:v}; if(x.live) y.live=true; return y; })); renderAll(); }
 
 /* ---------- הערות מהירות ---------- */
 function buildChips(boxId,inputId){
@@ -351,12 +363,11 @@ function buildChips(boxId,inputId){
 var editId=null, editType='in';
 function setType(t){ editType=t; document.querySelectorAll('.typesel button').forEach(function(b){ b.classList.toggle('sel', b.getAttribute('data-type')===t); }); }
 document.querySelectorAll('.typesel button').forEach(function(b){ b.addEventListener('click',function(){ setType(b.getAttribute('data-type')); }); });
-function openEdit(id){
+function openEdit(id, preset){
   var e = id ? entries.filter(function(x){return x.id===id;})[0] : null;
   editId = e ? e.id : null;
-  var d = e ? new Date(e.ts) : new Date();
-  var last = lastEntry();
-  setType(e ? e.type : (last && last.type==='in' ? 'out' : 'in'));
+  var d = e ? new Date(e.ts) : (preset ? new Date(preset.ts) : new Date());
+  setType(e ? e.type : (preset ? preset.type : (activeShift() ? 'out' : 'in')));
   document.getElementById('editTitle').textContent = e ? 'עריכת רשומה' : 'הוספת רשומה ידנית';
   document.getElementById('eDate').value = isoDate(d);
   document.getElementById('eTime').value = hm(d);
@@ -366,6 +377,11 @@ function openEdit(id){
   show('editOv');
 }
 document.getElementById('btnAdd').addEventListener('click',function(){ openEdit(null); });
+function completeSingle(id){
+  var e = entries.filter(function(x){return x.id===id;})[0]; if(!e) return;
+  openEdit(null, {type: e.type==='in' ? 'out' : 'in', ts: e.ts});
+  document.getElementById('editTitle').textContent = e.type==='in' ? 'השלמת יציאה' : 'השלמת כניסה';
+}
 document.getElementById('eCancel').addEventListener('click',function(){ hide('editOv'); });
 document.getElementById('eSave').addEventListener('click',function(){
   var ds=document.getElementById('eDate').value, ts=document.getElementById('eTime').value;
@@ -375,7 +391,7 @@ document.getElementById('eSave').addEventListener('click',function(){
   if(!isFinite(when)){ alert('תאריך או שעה לא תקינים'); return; }
   var note=document.getElementById('eNote').value.trim();
   var arr;
-  if(editId){ arr = entries.map(function(x){ return x.id===editId ? {id:x.id,type:editType,ts:when,note:note} : x; }); }
+  if(editId){ arr = entries.map(function(x){ if(x.id!==editId) return x; var y={id:x.id,type:editType,ts:when,note:note}; if(x.live && x.ts===when && x.type===editType) y.live=true; return y; }); }
   else { arr = entries.slice(); arr.push({id:uid(),type:editType,ts:when,note:note}); }
   save(arr); hide('editOv'); renderAll(); toast(editId?'הרשומה עודכנה':'הרשומה נוספה');
 });
@@ -402,46 +418,75 @@ function rowData(p){
   var base = new Date((p.inE||p.outE).ts);
   var notes = [p.inE&&p.inE.note, p.outE&&p.outE.note].filter(Boolean);
   var uniq = notes.filter(function(n,i){ return notes.indexOf(n)===i; });
-  var outTxt = p.outE ? hm(new Date(p.outE.ts)) : (p.current ? 'עדיין במשמרת' : 'חסרה יציאה');
+  var outTxt = p.outE ? hm(new Date(p.outE.ts)) : '—';
   if(p.outE && p.inE && dayKey(p.outE.ts)!==dayKey(p.inE.ts)) outTxt += ' ('+dmy(new Date(p.outE.ts)).slice(0,5)+')';
   return {
     date: dmy(base), day: DAYS[base.getDay()],
-    inT: p.inE ? hm(new Date(p.inE.ts)) : 'חסרה כניסה',
+    inT: p.inE ? hm(new Date(p.inE.ts)) : '—',
     outT: outTxt,
     dur: (p.inE&&p.outE) ? dur(p.outE.ts-p.inE.ts) : '',
     ms: (p.inE&&p.outE) ? (p.outE.ts-p.inE.ts) : 0,
     note: uniq.join(' | '),
-    missIn: !p.inE, missOut: !p.outE
+    missIn: !p.inE, missOut: !p.outE,
+    complete: !!(p.inE&&p.outE), single: (p.inE&&p.outE) ? '' : (p.inE ? 'כניסה בלבד' : 'יציאה בלבד'),
+    id: (p.inE||p.outE).id,
+    active: !!(p.inE && !p.outE && activeShift() && activeShift().id===p.inE.id)
   };
 }
 function renderMonth(){
   document.getElementById('monthTitle').textContent=monthName();
   var rows = monthRows().map(rowData), box=document.getElementById('monthTable');
   if(!rows.length){ box.innerHTML='<div class="empty">אין רשומות בחודש '+esc(monthName())+'.</div>'; document.getElementById('monthText').textContent=monthText(); return; }
-  var total=0, h='<table><thead><tr><th>תאריך</th><th>כניסה</th><th>יציאה</th><th>משך</th></tr></thead><tbody>';
-  rows.forEach(function(r){
-    total+=r.ms;
-    h+='<tr><td class="num">'+r.date.slice(0,5)+'<span class="nt">'+r.day+'</span></td>'+
-       '<td class="num'+(r.missIn?' miss':'')+'">'+esc(r.inT)+'</td>'+
-       '<td class="num'+(r.missOut?' miss':'')+'">'+esc(r.outT)+'</td>'+
-       '<td class="num">'+r.dur+'</td></tr>';
-    if(r.note) h+='<tr><td colspan="4" style="padding-top:0;color:var(--muted);font-size:13px">📝 '+esc(r.note)+'</td></tr>';
-  });
-  h+='</tbody></table><div class="sum">'+rows.length+' משמרות, סך הכול '+dur(total)+' שעות</div>';
+  var full = rows.filter(function(r){return r.complete;}), singles = rows.filter(function(r){return !r.complete;});
+  var total=0, h='';
+  if(full.length){
+    h+='<table><thead><tr><th>תאריך</th><th>כניסה</th><th>יציאה</th><th>משך</th></tr></thead><tbody>';
+    full.forEach(function(r){
+      total+=r.ms;
+      h+='<tr><td class="num">'+r.date.slice(0,5)+'<span class="nt">'+r.day+'</span></td>'+
+         '<td class="num">'+esc(r.inT)+'</td><td class="num">'+esc(r.outT)+'</td><td class="num">'+r.dur+'</td></tr>';
+      if(r.note) h+='<tr><td colspan="4" style="padding-top:0;color:var(--muted);font-size:13px">📝 '+esc(r.note)+'</td></tr>';
+    });
+    h+='</tbody></table>';
+  }
+  h+='<div class="sum">'+full.length+' משמרות מלאות, סך הכול '+dur(total)+' שעות</div>';
+  if(singles.length){
+    h+='<h2 style="margin-top:18px">רשומות בודדות ('+singles.length+')</h2><p class="hint" style="margin:0 0 6px">כניסה בלי יציאה או יציאה בלי כניסה. לא נספרות שעות. לחיצה על שורה מאפשרת להשלים את הצד החסר.</p>';
+    h+='<table><thead><tr><th>תאריך</th><th>סוג</th><th>שעה</th><th></th></tr></thead><tbody>';
+    singles.forEach(function(r){
+      h+='<tr class="singleRow" data-id="'+esc(r.id)+'" style="cursor:pointer"><td class="num">'+r.date.slice(0,5)+'<span class="nt">'+r.day+'</span></td>'+
+         '<td class="miss">'+r.single+(r.active?'<span class="nt">משמרת פעילה</span>':'')+'</td><td class="num">'+esc(r.missIn?r.outT:r.inT)+'</td>'+
+         '<td style="color:var(--brand);white-space:nowrap">＋ השלם</td></tr>';
+      if(r.note) h+='<tr><td colspan="4" style="padding-top:0;color:var(--muted);font-size:13px">📝 '+esc(r.note)+'</td></tr>';
+    });
+    h+='</tbody></table>';
+  }
   box.innerHTML=h;
+  box.querySelectorAll('.singleRow').forEach(function(tr){ tr.addEventListener('click',function(){ completeSingle(tr.getAttribute('data-id')); }); });
   document.getElementById('monthText').textContent=monthText();
 }
 function monthText(){
   var rows = monthRows().map(rowData), total=0;
   var L = ['דוח משמרות ידני - '+monthName(), ''];
   if(!rows.length){ L.push('אין רשומות בחודש הזה.'); return L.join('\n'); }
-  rows.forEach(function(r){
+  var full = rows.filter(function(r){return r.complete;}), singles = rows.filter(function(r){return !r.complete;});
+  if(full.length) L.push('משמרות מלאות:');
+  full.forEach(function(r){
     total+=r.ms;
-    var line = r.date+' (יום '+r.day+') | כניסה: '+r.inT+' | יציאה: '+r.outT + (r.dur?' | משך: '+r.dur:'');
+    var line = r.date+' (יום '+r.day+') | כניסה: '+r.inT+' | יציאה: '+r.outT+' | משך: '+r.dur;
     if(r.note) line += ' | הערה: '+r.note;
     L.push(line);
   });
-  L.push(''); L.push('סך הכול: '+rows.length+' משמרות, '+dur(total)+' שעות');
+  if(singles.length){
+    if(full.length) L.push('');
+    L.push('רשומות בודדות (לא נספרות שעות):');
+    singles.forEach(function(r){
+      var line = r.date+' (יום '+r.day+') | '+r.single+': '+(r.missIn?r.outT:r.inT);
+      if(r.note) line += ' | הערה: '+r.note;
+      L.push(line);
+    });
+  }
+  L.push(''); L.push('סך הכול: '+full.length+' משמרות מלאות, '+dur(total)+' שעות'+(singles.length?' | רשומות בודדות: '+singles.length:''));
   return L.join('\n');
 }
 function copyText(t){
@@ -487,7 +532,7 @@ document.getElementById('fileRestore').addEventListener('change',function(ev){
       list = list.filter(valid);
       var have = {}; entries.forEach(function(e){ have[e.id]=1; have[e.type+'@'+e.ts]=1; });
       var add = list.filter(function(e){ return !have[e.id] && !have[e.type+'@'+e.ts]; })
-                    .map(function(e){ return {id:e.id||uid(), type:e.type, ts:e.ts, note:String(e.note||'')}; });
+                    .map(function(e){ var y={id:e.id||uid(), type:e.type, ts:e.ts, note:String(e.note||'')}; if(e.live===true) y.live=true; return y; });
       if(!confirm('בקובץ '+list.length+' רשומות, מתוכן '+add.length+' חדשות.\nלהוסיף אותן?')) return;
       save(entries.concat(add)); renderAll(); toast('שוחזרו '+add.length+' רשומות');
     }catch(e){ alert('הקובץ לא תקין. יש לבחור קובץ גיבוי של האפליקציה.'); }
@@ -528,8 +573,17 @@ document.addEventListener('visibilitychange',function(){ if(!document.hidden){ e
 
 var swReady=false;
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; })
-    .then(function(){ swReady=true; renderInfo(); }).catch(function(){});
+  var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+  // כשגרסה חדשה נכנסת לפעולה, טוענים מחדש פעם אחת כדי להציג אותה
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(hadController && !reloaded){ reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){
+    // בדיקת עדכון בכל פתיחה ובכל חזרה לאפליקציה
+    try{ reg.update(); }catch(e){}
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden){ try{ reg.update(); }catch(e){} } });
+    return navigator.serviceWorker.ready;
+  }).then(function(){ swReady=true; renderInfo(); }).catch(function(){});
 }
 if(navigator.storage && navigator.storage.persist){ try{ navigator.storage.persist(); }catch(e){} }
 renderAll();

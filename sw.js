@@ -1,5 +1,5 @@
 // משמרות סורוקה - Service Worker: שומר את כל קבצי האפליקציה לעבודה בלי אינטרנט
-const CACHE = 'soroka-shifts-v2';
+const CACHE = 'soroka-shifts-v3';
 const FILES = [
   './',
   './index.html',
@@ -12,7 +12,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' עוקף את מטמון הדפדפן, כדי שגרסה חדשה תישמר באמת
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
